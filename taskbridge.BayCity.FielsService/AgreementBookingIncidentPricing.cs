@@ -18,77 +18,66 @@ namespace Taskbridge.BayCity.FieldService
 {
     public class AgreementBookingIncidentPricing : IPlugin
     {
-        private const string IncidentTable =
-            "msdyn_agreementbookingincident";
+        // ABI Product/service fields
+        private const string IncidentTable =  "msdyn_agreementbookingincident";
+        private const string ProductTable =  "msdyn_agreementbookingproduct";
+        private const string ServiceTable =  "msdyn_agreementbookingservice";
+        private const string IncidentLookup =  "msdyn_agreementbookingincident";
+        private const string ServiceFrequencyField =  "tb_servicefrequency";
+        private const string ServiceDurationField =   "tb_serviceduration";
+        private const string ServiceTypeField =  "tb_servicetype";
+        private const string ChildTotalSellField =  "tb_totalsellprice";
+        private const string ChildTotalCostField = "tb_totalcost";
 
-        private const string ProductTable =
-            "msdyn_agreementbookingproduct";
-
-        private const string ServiceTable =
-            "msdyn_agreementbookingservice";
-
-        private const string IncidentLookup =
-            "msdyn_agreementbookingincident";
-
-        private const string ServiceFrequencyField =
-            "tb_servicefrequency";
-
-        private const string ServiceDurationField =
-            "tb_serviceduration";
-
-        private const string ServiceTypeField =
-            "tb_servicetype";
-
-        private const string ChildTotalSellField =
-            "tb_totalsellprice";
-
-        private const string ChildTotalCostField =
-            "tb_totalcost";
-
-        // Parent Incident fields — replace with your actual schema names.
-        private const string ProductTotalPriceField =
-            "tb_productstotalprice";
-
-        private const string ProductTotalCostField =
-            "tb_productstotalcost";
-
-        private const string ServiceTotalPriceField =
-            "tb_servicetotalprice";
-
-        private const string ServiceTotalCostField =
-            "tb_servicetotalcost";
-
-        private const string PerMajorField =
-            "tb_permajor";
-
-        private const string PerMinorField =
-            "tb_perminor";
-
-        private const string TotalSellField =
-            "tb_totalprice";
-
-        private const string TotalCostField =
-            "tb_totalcost";
-
-        private const string MarginAmountField =
-            "tb_marginamount";
-
-        private const string MarginPercentageField =
-            "tb_marginpercentage";
-
-        private const string MajorQuantityField =
-            "tb_numberofmajors";
-
-        private const string MinorQuantityField =
-            "tb_numberofminors";
+        // ABI  fields — 
+        private const string ProductTotalPriceField =  "tb_productstotalprice";
+        private const string ProductTotalCostField =  "tb_productstotalcost";
+        private const string ServiceTotalPriceField = "tb_servicetotalprice";
+        private const string ServiceTotalCostField ="tb_servicetotalcost";
+        private const string PerMajorField = "tb_permajor";
+        private const string PerMinorField = "tb_perminor";
+        private const string perServiceField = "tb_singleserviceprice"; // instead of using 3 different fields , maybe its better to use 1 perservice field.
+        private const string TotalSellField = "tb_totalprice";
+        private const string TotalCostField ="tb_totalcost";
+        private const string MarginAmountField = "tb_marginamount";
+        private const string MarginPercentageField = "tb_marginpercentage";
+        private const string MajorQuantityField = "tb_numberofmajors";
+        private const string MinorQuantityField ="tb_numberofminors";
+        private const string ServiceField = "tb_service";
+        private const string SummaryLookupField = "tb_agreementassetpricingsummary";
 
         private const int ServiceTypeMajor = 126700000;
         private const int ServiceTypeMinor = 126700001;
+        private const int ServiceTypeOther = 126700002; //ATS.LoadBank, Fuel Polish 
 
         private const int FrequencyAnnual = 126700000;
         private const int FrequencySemiAnnual = 126700001;
-        private const int FrequencyQuarterly = 126700002;
-        private const int FrequencyMonthly = 126700003;
+        private const int FrequencyQuarterly = 126700003;
+        private const int FrequencyMonthly = 126700002;
+
+        // Agreement Asset Pricing Summary
+        private const string SummaryTable = "tb_agreementassetpricingsummary";
+        private const string SummaryServicePriceField = "tb_serviceprice";
+        private const string SummaryServiceCostField = "tb_servicecost";
+        private const string SummaryLoadbankPriceField = "tb_loadbanktestprice";
+        private const string SummaryLoadbankCostField = "tb_loadbanktestcost";
+        private const string SummaryFuelPolishPriceField = "tb_fuelpolishprice";
+        private const string SummaryFuelPolishCostField = "tb_fuelpolishcost";
+        private const string SummaryAtsPriceField = "tb_atsprice";
+        private const string SummaryAtsCostField = "tb_atscost";
+        private const string SummaryTotalAmountField = "tb_totalamount";
+        private const string SummaryTotalCostField = "tb_totalcost";
+        private const string SummaryMarginField = "tb_margin";
+        private const string SummaryMarginPercentageField = "tb_margin1";
+
+        // Service Choice values
+        private const int ServicePM = 126700000;
+        private const int ServiceKD = 126700001;
+        private const int ServiceLoadbank1Hour = 126700002;
+        private const int ServiceLoadbank2Hour = 126700003;
+        private const int ServiceLoadbank4Hour = 126700004;
+        private const int ServiceATS = 126700005;
+        private const int ServiceFuelPolish = 126700006;
 
         public void Execute(IServiceProvider serviceProvider)
         {
@@ -211,7 +200,7 @@ namespace Taskbridge.BayCity.FieldService
             //
             // These three fields determine how many visits
             // occur over the life of the agreement.
-            Entity incident = service.Retrieve(IncidentTable,incidentId, new ColumnSet(ServiceFrequencyField, ServiceDurationField,ServiceTypeField));
+            Entity incident = service.Retrieve(IncidentTable,incidentId, new ColumnSet(ServiceFrequencyField, ServiceDurationField,ServiceTypeField, ServiceField, SummaryLookupField));
 
             OptionSetValue frequencyOption =incident.GetAttributeValue<OptionSetValue>( ServiceFrequencyField);
 
@@ -219,74 +208,162 @@ namespace Taskbridge.BayCity.FieldService
 
             OptionSetValue serviceTypeOption = incident.GetAttributeValue<OptionSetValue>(ServiceTypeField);
 
-            if (frequencyOption == null ||  durationOption == null ||    serviceTypeOption == null)
-            {
-                tracingService.Trace("Service Frequency, Service Duration, or Service Type is missing.");
+            OptionSetValue serviceOption = incident.GetAttributeValue<OptionSetValue>(ServiceField); //PM,KD,ATS ,FuelPolish ,Loadbank
 
+            // Service and Duration are required for all pricing.
+            if (serviceOption == null || durationOption == null)
+            {
+                tracingService.Trace("Service or Service Duration is missing.");
                 return;
             }
+                  
 
             // Convert the Service Duration option set
             // into the number of years.
-            //
             // Example:
             // "3 Years" -> 3
 
             int serviceYears =  MapServiceDurationOptionsetToYears(durationOption.Value);
 
-            var quantity =  CalculateMajorMinorQty( tracingService, frequencyOption.Value,serviceYears);
+            if (serviceYears <= 0)
+            {
+                tracingService.Trace("Invalid Service Duration option: {0}", durationOption.Value);
+                return;
+            }
 
-            int noOfMajors = quantity.majorQty;
-            int noOfMinors = quantity.minorQty;          
+            int serviceValue = serviceOption.Value; //PM,KD,ATS ,FuelPolish ,Loadbank
+
+            bool isPmKd =        serviceValue == ServicePM ||   serviceValue == ServiceKD; // PM / KD use Frequency + Major/Minor logic.
+
+            // Loadbank / ATS / Fuel Polish occur once per agreement year.
+            bool isAnnualService =    serviceValue == ServiceLoadbank1Hour ||
+                                                    serviceValue == ServiceLoadbank2Hour ||
+                                                    serviceValue == ServiceLoadbank4Hour ||
+                                                    serviceValue == ServiceATS ||
+                                                    serviceValue == ServiceFuelPolish;
+
+            if (!isPmKd && !isAnnualService)
+            {
+                tracingService.Trace("Unsupported Service value: {0}", serviceValue);
+                return;
+            }
+
+
+            // GET CHILD PRODUCT / SERVICE TOTALS
+            // Child totals represent ONE service visit.
 
             var productTotals = GetChildTotals(   service,ProductTable,incidentId);
 
             var serviceTotals = GetChildTotals(  service,  ServiceTable,incidentId);
 
             // Child totals represent the price and cost for one visit.
-            decimal productPricePerVisit =
-                productTotals.TotalSell;
+            decimal productPricePerVisit =  productTotals.TotalSell;
 
-            decimal productCostPerVisit =
-                productTotals.TotalCost;
+            decimal productCostPerVisit =   productTotals.TotalCost;
 
-            decimal servicePricePerVisit =
-                serviceTotals.TotalSell;
+            decimal servicePricePerVisit =  serviceTotals.TotalSell;
 
-            decimal serviceCostPerVisit =
-                serviceTotals.TotalCost;
+            decimal serviceCostPerVisit =   serviceTotals.TotalCost;
 
-            // Total sell price for one Major or Minor visit.
-            decimal perVisitSell =
-                productPricePerVisit + servicePricePerVisit;
+            // Total sell price for one service occurrence.
+            decimal perVisitSell =        productPricePerVisit + servicePricePerVisit;
 
             // Total cost for one Major or Minor visit.
-            decimal perVisitCost =
-                productCostPerVisit + serviceCostPerVisit;
+           // decimal perVisitCost =        productCostPerVisit + serviceCostPerVisit;
 
+            // DETERMINE MULTIPLIER
             decimal perMajor = 0;
             decimal perMinor = 0;
+            // One generic per-service price for PM/KD/LBT/ATS/Fuel Polish.
+            decimal perService = perVisitSell;
 
             int multiplier;
+            // PM / KD
+            //
+            // Uses existing Agreement frequency rules.
+            //
+            // Annual:
+            // Major = Years
+            //
+            // Semi Annual:
+            // Major = Years
+            // Minor = Years
+            //
+            // Quarterly:
+            // Major = Years
+            // Minor = Years * 3
+            //
+            // Monthly:
+            // Existing rule preserved.
 
-            if (serviceTypeOption.Value == ServiceTypeMajor)
+            if (isPmKd)
             {
-                multiplier = noOfMajors;
-                perMajor = perVisitSell;
+                if (frequencyOption == null || serviceTypeOption == null)
+                {
+                    tracingService.Trace(
+                        "PM/KD requires Service Frequency and Service Type.");
+
+                    return;
+                }
+
+                var quantity = CalculateMajorMinorQty(  tracingService, frequencyOption.Value, serviceYears);
+
+                int noOfMajors = quantity.majorQty;
+                int noOfMinors = quantity.minorQty;
+
+                if (noOfMajors == 0 && noOfMinors == 0)
+                {
+                    tracingService.Trace("No Major/Minor quantity calculated. Frequency={0}, Years={1}", frequencyOption.Value, serviceYears);
+                    return;
+                }
+
+                if (serviceTypeOption.Value == ServiceTypeMajor)
+                {
+                    multiplier = noOfMajors;
+                    perMajor = perVisitSell;
+                }
+                else if (serviceTypeOption.Value == ServiceTypeMinor)
+                {
+                    multiplier = noOfMinors;
+                    perMinor = perVisitSell;
+                }
+                else
+                {
+                    tracingService.Trace("Unsupported PM/KD Service Type: {0}", serviceTypeOption.Value);
+
+                    return;
+                }
+
+                tracingService.Trace( "PM/KD Pricing: Service={0}, Years={1}, Frequency={2}, MajorQty={3}, MinorQty={4}, Multiplier={5}", serviceValue,serviceYears,
+                    frequencyOption.Value,
+                    noOfMajors,
+                    noOfMinors,
+                    multiplier);
             }
-            else if (serviceTypeOption.Value == ServiceTypeMinor)
-            {
-                multiplier = noOfMinors;
-                perMinor = perVisitSell;
-            }
+            // LOADBANK / ATS / FUEL POLISH
+            //
+            // Always one service per agreement year.
+            //
+            // Frequency is ignored.
+            // Service Type is ignored.
+            //
+            // Example:
+            // 3 Year Agreement = 3 Services
+
             else
             {
-                tracingService.Trace(  "Unsupported Service Type: {0}",  serviceTypeOption.Value);
+                multiplier = serviceYears;
 
-                return;
+                tracingService.Trace(
+                    "Annual Service Pricing: Service={0}, Years={1}, Multiplier={2}",
+                    serviceValue,
+                    serviceYears,
+                    multiplier);
             }
 
+            // CALCULATE CONTRACT TOTALS
             // Multiply each per-visit value by the applicable service quantity.
+
             decimal productTotalPrice =   productPricePerVisit * multiplier;
 
             decimal productTotalCost = productCostPerVisit * multiplier;
@@ -325,13 +402,20 @@ namespace Taskbridge.BayCity.FieldService
 
             incidentUpdate[MarginPercentageField] =     marginPercentage;
 
-            incidentUpdate[PerMajorField] =   new Money(perMajor);
+          //  incidentUpdate[PerMajorField] =   new Money(perMajor);
 
-            incidentUpdate[PerMinorField] =  new Money(perMinor);
+           // incidentUpdate[PerMinorField] =  new Money(perMinor);
+
+            incidentUpdate[perServiceField] = new Money(perService);
 
             service.Update(incidentUpdate);
 
             tracingService.Trace( "Agreement Booking Incident updated successfully.");
+
+            EntityReference summary = incident.GetAttributeValue<EntityReference>(SummaryLookupField);
+
+            if (summary != null) CalculateAssetPricingSummary(summary.Id, service, tracingService);
+            else tracingService.Trace("Agreement Asset Pricing Summary is not linked to this ABI. Summary pricing skipped.");
         }
 
         /// <summary>
@@ -435,6 +519,82 @@ namespace Taskbridge.BayCity.FieldService
                 default:
                     return 0;
             }
+        }
+
+
+        // AGREEMENT ASSET PRICING SUMMARY      
+
+        private static void CalculateAssetPricingSummary(Guid summaryId, IOrganizationService service, ITracingService tracingService)
+        {
+            tracingService.Trace("Calculating Agreement Asset Pricing Summary. SummaryId={0}", summaryId);
+
+            QueryExpression query = new QueryExpression(IncidentTable) { ColumnSet = new ColumnSet(ServiceField, TotalSellField, TotalCostField) };
+            query.Criteria.AddCondition(SummaryLookupField, ConditionOperator.Equal, summaryId);
+            query.Criteria.AddCondition("statecode", ConditionOperator.Equal, 0);
+
+            EntityCollection incidents = service.RetrieveMultiple(query);
+
+            decimal servicePrice = 0m;
+            decimal serviceCost = 0m;
+            decimal loadbankPrice = 0m;
+            decimal loadbankCost = 0m;
+            decimal atsPrice = 0m;
+            decimal atsCost = 0m;
+            decimal fuelPolishPrice = 0m;
+            decimal fuelPolishCost = 0m;
+
+            foreach (Entity incident in incidents.Entities)
+            {
+                OptionSetValue serviceOption = incident.GetAttributeValue<OptionSetValue>(ServiceField);
+                if (serviceOption == null) continue;
+
+                decimal sell = incident.GetAttributeValue<Money>(TotalSellField)?.Value ?? 0m;
+                decimal cost = incident.GetAttributeValue<Money>(TotalCostField)?.Value ?? 0m;
+
+                if (serviceOption.Value == ServicePM || serviceOption.Value == ServiceKD)
+                {
+                    servicePrice += sell;
+                    serviceCost += cost;
+                }
+                else if (serviceOption.Value == ServiceLoadbank1Hour || serviceOption.Value == ServiceLoadbank2Hour || serviceOption.Value == ServiceLoadbank4Hour)
+                {
+                    loadbankPrice += sell;
+                    loadbankCost += cost;
+                }
+                else if (serviceOption.Value == ServiceATS)
+                {
+                    atsPrice += sell;
+                    atsCost += cost;
+                }
+                else if (serviceOption.Value == ServiceFuelPolish)
+                {
+                    fuelPolishPrice += sell;
+                    fuelPolishCost += cost;
+                }
+            }
+
+            decimal totalAmount = servicePrice + loadbankPrice + atsPrice + fuelPolishPrice;
+            decimal totalCost = serviceCost + loadbankCost + atsCost + fuelPolishCost;
+            decimal margin = totalAmount - totalCost;
+            decimal marginPercentage = totalAmount == 0m ? 0m : Math.Round((margin / totalAmount) * 100m, 2, MidpointRounding.AwayFromZero);
+
+            Entity update = new Entity(SummaryTable, summaryId);
+            update[SummaryServicePriceField] = new Money(servicePrice);
+            update[SummaryServiceCostField] = new Money(serviceCost);
+            update[SummaryLoadbankPriceField] = new Money(loadbankPrice);
+            update[SummaryLoadbankCostField] = new Money(loadbankCost);
+            update[SummaryAtsPriceField] = new Money(atsPrice);
+            update[SummaryAtsCostField] = new Money(atsCost);
+            update[SummaryFuelPolishPriceField] = new Money(fuelPolishPrice);
+            update[SummaryFuelPolishCostField] = new Money(fuelPolishCost);
+            update[SummaryTotalAmountField] = new Money(totalAmount);
+            update[SummaryTotalCostField] = new Money(totalCost);
+            update[SummaryMarginField] = new Money(margin);
+            update[SummaryMarginPercentageField] = marginPercentage;
+
+            service.Update(update);
+
+           tracingService.Trace("AAPS RESULT: ABI Count={0}, Service={1}/{2}, Loadbank={3}/{4}, FuelPolish={5}/{6}, ATS={7}/{8}, Total={9}/{10}, Margin={11}, Margin%={12}", incidents.Entities.Count, servicePrice, serviceCost, loadbankPrice, loadbankCost, fuelPolishPrice, fuelPolishCost, atsPrice, atsCost, totalAmount, totalCost, margin, marginPercentage);
         }
     }
 }

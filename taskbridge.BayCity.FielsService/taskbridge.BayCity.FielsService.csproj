@@ -96,7 +96,9 @@
     <Compile Include="AgreementFinancialsCalculation.cs" />
     <Compile Include="AgreementPricing_Industrial.cs" />
     <Compile Include="AgreementQuote_Pricing_V1.cs" />
+    <Compile Include="AutoCreateMinorAgreementBookingIncident.cs" />
     <Compile Include="CreateWorkOrdersForAsset.cs" />
+    <Compile Include="EnsureAgreementAssetPricingSummary.cs" />
     <Compile Include="GenerateBookingRecurrence.cs" />
     <Compile Include="Validation_AddAgreementtoAsset.cs" />
     <Compile Include="AgreementQuote_MarginCalculations.cs" />
