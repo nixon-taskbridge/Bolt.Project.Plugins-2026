@@ -19,14 +19,15 @@ namespace Taskbridge.BayCity.FielsService
                 if (!context.InputParameters.Contains("Target") || !(context.InputParameters["Target"] is Entity target) || target.LogicalName != "msdyn_agreement")
                     return;
 
-                Entity agreement = service.Retrieve("msdyn_agreement", target.Id, new ColumnSet("tb_servicefrequency", "msdyn_startdate", "msdyn_enddate", "statecode", "msdyn_systemstatus"));
+                Entity agreement = service.Retrieve("msdyn_agreement", target.Id, new ColumnSet("tb_servicefrequency", "msdyn_startdate", "msdyn_enddate", "statecode", "msdyn_systemstatus", "tb_initialservicedate"));
 
                 if (agreement.GetAttributeValue<OptionSetValue>("statecode")?.Value != 0 ||
                     agreement.GetAttributeValue<OptionSetValue>("msdyn_systemstatus")?.Value != 690970001)
                     return;
 
                 int frequency = agreement.GetAttributeValue<OptionSetValue>("tb_servicefrequency")?.Value ?? -1;
-                DateTime startDate = agreement.GetAttributeValue<DateTime>("msdyn_startdate");
+                DateTime startDate = agreement.GetAttributeValue<DateTime?>("tb_initialservicedate")
+      ?? agreement.GetAttributeValue<DateTime>("msdyn_startdate");
                 DateTime endDate = agreement.GetAttributeValue<DateTime>("msdyn_enddate");
                 // DateTime adjustedStart = GetStartDateByFrequency(startDate, frequency);
                 // int intervalMonths = GetMonthIntervalByFrequency(frequency);
@@ -86,7 +87,7 @@ namespace Taskbridge.BayCity.FielsService
 
                         };
 
-                        e["tb_createbookingdatesmanually"] = true;
+                       // e["tb_createbookingdatesmanually"] = true;
 
                         service.Update(e);
                     }

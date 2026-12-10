@@ -36,7 +36,8 @@ namespace Taskbridge.BayCity.FieldService
         private const string ServiceTotalCostField ="tb_servicetotalcost";
         private const string PerMajorField = "tb_permajor";
         private const string PerMinorField = "tb_perminor";
-        private const string perServiceField = "tb_singleserviceprice"; // instead of using 3 different fields , maybe its better to use 1 perservice field.
+        private const string perServiceField = "tb_singleserviceprice"; // instead of using 3 different fields ,  its better to use 1 perservice field.
+        private const string perServiceCostField = "tb_singleservicecost";
         private const string TotalSellField = "tb_totalprice";
         private const string TotalCostField ="tb_totalcost";
         private const string MarginAmountField = "tb_marginamount";
@@ -45,6 +46,8 @@ namespace Taskbridge.BayCity.FieldService
         private const string MinorQuantityField ="tb_numberofminors";
         private const string ServiceField = "tb_service";
         private const string SummaryLookupField = "tb_agreementassetpricingsummary";
+        private const string AnnualPriceField = "tb_annualprice";
+        private const string AnnualCostField = "tb_annualcost";
 
         private const int ServiceTypeMajor = 126700000;
         private const int ServiceTypeMinor = 126700001;
@@ -69,6 +72,8 @@ namespace Taskbridge.BayCity.FieldService
         private const string SummaryTotalCostField = "tb_totalcost";
         private const string SummaryMarginField = "tb_margin";
         private const string SummaryMarginPercentageField = "tb_margin1";
+        private const string SummaryAnnualPriceField = "tb_annualprice";
+        private const string SummaryAnnualCostField = "tb_annualcost";
 
         // Service Choice values
         private const int ServicePM = 126700000;
@@ -269,15 +274,15 @@ namespace Taskbridge.BayCity.FieldService
             decimal perVisitSell =        productPricePerVisit + servicePricePerVisit;
 
             // Total cost for one Major or Minor visit.
-           // decimal perVisitCost =        productCostPerVisit + serviceCostPerVisit;
+           decimal perVisitCost =        productCostPerVisit + serviceCostPerVisit;
 
             // DETERMINE MULTIPLIER
-            decimal perMajor = 0;
-            decimal perMinor = 0;
+         
             // One generic per-service price for PM/KD/LBT/ATS/Fuel Polish.
             decimal perService = perVisitSell;
-
-            int multiplier;
+            decimal perServiceCost = perVisitCost;
+            int multiplier; //total years
+            int annualMultiplier;//single year
             // PM / KD
             //
             // Uses existing Agreement frequency rules.
@@ -310,6 +315,8 @@ namespace Taskbridge.BayCity.FieldService
 
                 int noOfMajors = quantity.majorQty;
                 int noOfMinors = quantity.minorQty;
+                int noOfMajorsPerYear = quantity.majorQtyPerYear;
+                int noOfMinorsPerYear = quantity.minorQtyPerYear;
 
                 if (noOfMajors == 0 && noOfMinors == 0)
                 {
@@ -320,12 +327,14 @@ namespace Taskbridge.BayCity.FieldService
                 if (serviceTypeOption.Value == ServiceTypeMajor)
                 {
                     multiplier = noOfMajors;
-                    perMajor = perVisitSell;
+                    annualMultiplier = noOfMajorsPerYear;
+                    //perMajor = perVisitSell;
                 }
                 else if (serviceTypeOption.Value == ServiceTypeMinor)
                 {
                     multiplier = noOfMinors;
-                    perMinor = perVisitSell;
+                    annualMultiplier = noOfMinorsPerYear;
+                   // perMinor = perVisitSell;
                 }
                 else
                 {
@@ -353,12 +362,13 @@ namespace Taskbridge.BayCity.FieldService
             else
             {
                 multiplier = serviceYears;
-
+                annualMultiplier = 1;
                 tracingService.Trace(
-                    "Annual Service Pricing: Service={0}, Years={1}, Multiplier={2}",
+                    "Annual Service Pricing: Service={0}, Years={1}, Multiplier={2}, AnnualMultiplier={3}",
                     serviceValue,
                     serviceYears,
-                    multiplier);
+                    multiplier,
+                    annualMultiplier);
             }
 
             // CALCULATE CONTRACT TOTALS
@@ -372,6 +382,16 @@ namespace Taskbridge.BayCity.FieldService
 
             decimal serviceTotalCost =   serviceCostPerVisit * multiplier;
 
+
+            decimal productAnnualPrice = productPricePerVisit * annualMultiplier;
+
+            decimal productAnnualCost = productCostPerVisit * annualMultiplier;
+
+            decimal serviceAnnualPrice = servicePricePerVisit * annualMultiplier;
+
+            decimal serviceAnnualCost = serviceCostPerVisit * annualMultiplier;
+
+
             decimal totalSell =      productTotalPrice + serviceTotalPrice;
 
             decimal totalCost =     productTotalCost + serviceTotalCost;
@@ -379,6 +399,10 @@ namespace Taskbridge.BayCity.FieldService
             decimal marginAmount =   totalSell - totalCost;
 
             decimal marginPercentage =   totalSell == 0  ? 0: Math.Round(marginAmount / totalSell * 100,2, MidpointRounding.AwayFromZero);
+
+            decimal annualSell = productAnnualPrice + serviceAnnualPrice;
+
+            decimal annualCost = productAnnualCost + serviceAnnualCost;
 
             Entity incidentUpdate =   new Entity( IncidentTable,incidentId);
 
@@ -398,6 +422,10 @@ namespace Taskbridge.BayCity.FieldService
 
             incidentUpdate[TotalCostField] =        new Money(totalCost);
 
+            incidentUpdate[AnnualCostField] = new Money(annualCost);
+
+            incidentUpdate[AnnualPriceField] = new Money(annualSell);
+
             incidentUpdate[MarginAmountField] =      new Money(marginAmount);
 
             incidentUpdate[MarginPercentageField] =     marginPercentage;
@@ -407,6 +435,8 @@ namespace Taskbridge.BayCity.FieldService
            // incidentUpdate[PerMinorField] =  new Money(perMinor);
 
             incidentUpdate[perServiceField] = new Money(perService);
+
+            incidentUpdate[perServiceCostField] = new Money(perServiceCost);
 
             service.Update(incidentUpdate);
 
@@ -468,32 +498,32 @@ namespace Taskbridge.BayCity.FieldService
         //
         // Major Visits = 3
         // Minor Visits = 9
-        //
+        //annualQty is no.of major or minors per year.For Quarterly type i.e 3 minors and 1 major per year.
         // These values will later be used as multipliers.
-        private static ( int majorQty, int minorQty) CalculateMajorMinorQty(ITracingService tracingService,int serviceFrequency, int serviceDuration)
+        private static ( int majorQty, int minorQty, int majorQtyPerYear, int minorQtyPerYear) CalculateMajorMinorQty(ITracingService tracingService,int serviceFrequency, int serviceDuration)
         {
             switch (serviceFrequency)
             {
                 case FrequencyAnnual:
-                    return (serviceDuration, 0);
+                    return (serviceDuration, 0, 1, 0);
 
                 case FrequencySemiAnnual:
-                    return (serviceDuration, serviceDuration);
+                    return (serviceDuration, serviceDuration, 1, 1);
 
                 case FrequencyQuarterly:
-                    return (serviceDuration, serviceDuration * 3);
+                    return (serviceDuration, serviceDuration * 3, 1, 3);
 
                 case FrequencyMonthly:
                     /*
                      * Preserves your existing Agreement plug-in rule:
                      * monthly visits are all treated as Major.
                      */
-                    return (serviceDuration * 12, 0);
+                    return (serviceDuration * 12, 0, 12, 0);
 
                 default:
                     tracingService.Trace("Unknown Service Frequency: {0}",serviceFrequency);
 
-                    return ( 0, 0);
+                    return ( 0, 0, 0, 0);
             }
         }
 
@@ -528,7 +558,7 @@ namespace Taskbridge.BayCity.FieldService
         {
             tracingService.Trace("Calculating Agreement Asset Pricing Summary. SummaryId={0}", summaryId);
 
-            QueryExpression query = new QueryExpression(IncidentTable) { ColumnSet = new ColumnSet(ServiceField, TotalSellField, TotalCostField) };
+            QueryExpression query = new QueryExpression(IncidentTable) { ColumnSet = new ColumnSet(ServiceField, TotalSellField, TotalCostField, AnnualPriceField,AnnualCostField) };
             query.Criteria.AddCondition(SummaryLookupField, ConditionOperator.Equal, summaryId);
             query.Criteria.AddCondition("statecode", ConditionOperator.Equal, 0);
 
@@ -542,6 +572,8 @@ namespace Taskbridge.BayCity.FieldService
             decimal atsCost = 0m;
             decimal fuelPolishPrice = 0m;
             decimal fuelPolishCost = 0m;
+            decimal annualSell = 0m;
+            decimal annualCost = 0m;
 
             foreach (Entity incident in incidents.Entities)
             {
@@ -550,6 +582,9 @@ namespace Taskbridge.BayCity.FieldService
 
                 decimal sell = incident.GetAttributeValue<Money>(TotalSellField)?.Value ?? 0m;
                 decimal cost = incident.GetAttributeValue<Money>(TotalCostField)?.Value ?? 0m;
+
+                 annualSell += incident.GetAttributeValue<Money>(AnnualPriceField)?.Value ?? 0m;
+                 annualCost += incident.GetAttributeValue<Money>(AnnualCostField)?.Value ?? 0m;
 
                 if (serviceOption.Value == ServicePM || serviceOption.Value == ServiceKD)
                 {
@@ -591,7 +626,8 @@ namespace Taskbridge.BayCity.FieldService
             update[SummaryTotalCostField] = new Money(totalCost);
             update[SummaryMarginField] = new Money(margin);
             update[SummaryMarginPercentageField] = marginPercentage;
-
+            update[SummaryAnnualPriceField] = annualSell;
+            update[SummaryAnnualCostField] = annualCost;
             service.Update(update);
 
            tracingService.Trace("AAPS RESULT: ABI Count={0}, Service={1}/{2}, Loadbank={3}/{4}, FuelPolish={5}/{6}, ATS={7}/{8}, Total={9}/{10}, Margin={11}, Margin%={12}", incidents.Entities.Count, servicePrice, serviceCost, loadbankPrice, loadbankCost, fuelPolishPrice, fuelPolishCost, atsPrice, atsCost, totalAmount, totalCost, margin, marginPercentage);

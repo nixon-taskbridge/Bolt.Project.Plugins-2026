@@ -100,6 +100,11 @@ namespace Taskbridge.BayCity.FielsService
                 decimal minor_productsCost = 0;
                 decimal minor_servicesCost = 0;
 
+                decimal other_productsPrice = 0;
+                decimal other_servicesPrice = 0;
+                decimal other_productsCost = 0;
+                decimal other_servicesCost = 0;
+
                 // Loop through related products and calculate totals
                 foreach (var bookingProduct in agrProducts.Entities)
                 {
@@ -120,6 +125,11 @@ namespace Taskbridge.BayCity.FielsService
                             minor_productsPrice += GetMoneyValue(bookingProduct, "tb_totalsellprice");                           
                             minor_productsCost += GetMoneyValue(bookingProduct, "tb_totalcost");                           
                         }
+                        else // ATS,Loadbank Incident
+                        {
+                            other_productsPrice += GetMoneyValue(bookingProduct, "tb_totalsellprice");
+                            other_productsCost += GetMoneyValue(bookingProduct, "tb_totalcost");
+                        }
                     }
                 }
                 // Loop through related services and calculate totals
@@ -139,6 +149,11 @@ namespace Taskbridge.BayCity.FielsService
                         {                          
                             minor_servicesPrice += GetMoneyValue(bookingService, "tb_totalsellprice");                    
                             minor_servicesCost += GetMoneyValue(bookingService, "tb_totalcost");
+                        }
+                        else  //ATS & Loadbank
+                        {
+                            other_servicesPrice += GetMoneyValue(bookingService, "tb_totalsellprice");
+                            other_servicesCost += GetMoneyValue(bookingService, "tb_totalcost");
                         }
                     }
                 }
